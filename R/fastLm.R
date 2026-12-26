@@ -68,6 +68,7 @@ summary.fastLm <- function(object, ...) {
     n <- length(f)
     rdf <- object$df.residual
     object$adj.r.squared <- 1 - (1 - object$r.squared) * ((n - df.int)/rdf)
+    object$terms <- object$xlevels <- object$contrasts <- NULL
     class(object) <- "summary.fastLm"
     object
 }
@@ -99,6 +100,10 @@ fastLm.formula <- function(formula, data=list(), method = 0L, ...) {
     ## I think this is redundant.  The formula is available as res$call$formula
     res$formula <- formula
     res$intercept <- attr(attr(mf, "terms"), "intercept")
+    ## as in lm(), for predict()
+    res$terms <- attr(mf, "terms")
+    res$xlevels <- .getXlevels(res$terms, mf)
+    res$contrasts <- attr(X, "contrasts")
     res
 }
 
@@ -107,7 +112,10 @@ predict.fastLm <- function(object, newdata=NULL, ...) {
         y <- fitted(object)
     } else {
         if (!is.null(object$formula)) {
-            x <- model.matrix(object$formula, newdata)
+            tt <- delete.response(object$terms)
+            mf <- model.frame(tt, newdata, na.action = na.pass,
+                              xlev = object$xlevels)
+            x <- model.matrix(tt, mf, contrasts.arg = object$contrasts)
         } else {
             x <- newdata			# #nocov
         }
